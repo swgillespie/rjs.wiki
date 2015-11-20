@@ -2,7 +2,7 @@ In rjs, SpiderMonkey, and probably other ECMAScript implementations, the **scope
 tables maintained by the runtime that helps evaluate "symbol expressions" that would otherwise result in an environment lookup (such as identifier expressions). ECMAScript is a little unusual in that it allows for *dynamic  lexical scoping* through the use of the `with` statement and the `eval` function, which makes reasoning about variables at compile-time difficult.
 
 ## Motivation
-ECMAScript, like any modern programming languages has lexical scopes that affect the resolution of identifiers in a running program. For example, given a ECMAScript program such as this:
+ECMAScript, like any modern programming language, has lexical scopes that affect the resolution of identifiers in a running program. For example, given a ECMAScript program such as this:
 
 ```js
 var global_var = 42;
