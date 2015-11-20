@@ -87,10 +87,55 @@ eval_function("var local_var = 'i am a computer'"); // => "i am a computer42"
 ```
 
 ## Scope Chains
-TODO
+The **scope chain** is a linked list of **scopes** whose first element is always the **global scope**.
+Whenever an identifier is referenced through any of the name bytecode commands, it consults the scope chain.
+
+Each scope is one of three kinds:
+* The *global scope*, a special scope with no parent,
+* A *function scope*, a scope introduced by a function,
+* A *with scope*, a scope introduced by closing over an object and projecting its properties
+  into the current lexical scope.
+
+Each kind offers the following abstract methods, in line with the spec section 10.2.1: Environment Records:
+* `has_binding(identifier: ident) -> bool` - Whether or not a binding exists for the given identifier,
+* `create_mutable_binding(identifier: ident, can_be_deleted: bool)` - Creates a mutable binding in a scope
+   with the given name and whether or not that record can be deleted.
+* `set_mutable_binding(identifier: ident,  value: value, strict: bool)` - Sets a mutable binding in a scope
+   with the given name and value, with the given strictness semantics.
+* `get_binding_value(identifier: ident, strict: bool)` - Gets a binding value from the scope, with the given
+   strictness semantics.
+* `delete_binding(identifier: ident) -> bool` - Deletes a binding from the scope, returning `true` if the
+   deletion was successful, and `false` if it was not.
+* `implicit_this_value() -> value` - Returns the `this` value on calls to function objects that are obtained
+   from this scope.
+
+Each one of these operations is invoked while interpreting bytecode ops, which may call these operations under
+the hood.
 
 ## Implementation
-TODO
+In rjs, each scope in the scope chain is allocated and managed by the garbage collector. The reason for this is that it is possible for closures to live longer than the scope chain that spawned them, and closures can reference their environment - so a closure needs to be able to keep its scope chain alive throughout the duration of its lifetime.
+
+Every scope except for the global scope maintains a pointer to its parent scope, which is traced by the collector. This has the side effect of a closure holding *all* of the variables in its scope chain live, not
+just the ones that it explicitly captures<sup id="a2">[2](#f2)</sup>.
+
+Since a closure *implicitly* captures everything in the scope chain, not just ones it explicitly references,
+it requires that *all variables* be allocated on the heap to preserve reference semantics of captured variables.
+This is not desirable, as it increases GC pressure and greatly slows down primitive operations that ideally
+would operate on unboxed values.
+
+I anticipate that this will be a source of performance problems for rjs. Ideally, once rjs reaches a stage where
+it can run programs correctly, it would be great to adopt some of the strategies that SpiderMonkey does to optimize scope chains and local variables. There are a couple things that could be done:
+* A more intelligent closure system that keeps live only variables that have been explicitly closed over,
+* An escape analysis system that can identify whether a variable is closed over and, if it is not, leave it
+  unboxed (especially important for arithmetic)
+* Extra performance optimizations that kick in during strict mode, where `with` statements are prohibited and
+  `eval` is slightly restricted
+
+Ideally, I think that the compiler should be able to drop into a slot-addressing mode as described in this document wherever it is permitted to - i.e. whenever it can identify no uses of `eval` or `with`.
+
 
 ## Footnotes
 <b id="f1">1</b> We do not *actually* have to keep around symbol tables in all cases. If we can prove at compile-time that `with` or `eval` statements will not be in play, we can avoid the use of symbol tables and use slot-based addressing that was described above. SpiderMonkey performs this optimization - creating symbol chains is a performance drain and SpiderMonkey tries very hard to avoid it if at all possible. [↩](#a1)
+
+
+<b id="f2">2</b> SpiderMonkey used to have the idea of a *null closure*, a function that does not capture its environment. For those functions, the scope chain link can be omitted since it's known at compile-time that that function cannot reference anything outside its own scope. [↩](#a2)
