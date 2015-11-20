@@ -67,6 +67,25 @@ The `with` statement brings with it **dynamic scoping** to ECMAScript - the iden
 
 This poses a problem for us, as interpreter writers, as we cannot rely on being able to reduce variable references into slot references at compile-time. Because of `with`, we have to<sup id="a1">[1](#f1)</sup> keep around *symbol tables*, the mappings of string identifiers to their values, as a matter of correctness instead of just performance.
 
+`with` is not the only thing that poses a problem - `eval` also has the ability to change the local lexical scope. Consider a program such as this:
+
+```js
+var global_var = 42;
+function eval_function(str) {
+  var local_var = 99;
+  eval(str);
+  return local_var + global_var;
+}
+```
+
+Here, depending on the string parameter, the environment can be altered:
+
+```js
+eval_function() // => 141
+eval_function("var local_var = -200"); // => -158
+eval_function("var local_var = 'i am a computer'"); // => "i am a computer42"
+```
+
 ## Scope Chains
 TODO
 
